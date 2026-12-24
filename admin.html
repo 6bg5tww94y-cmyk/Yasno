@@ -1,0 +1,17 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ясно · Панель администратора</title><link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
+<main class="admin">
+<header><div class="brand">✦ Ясно</div><button class="link" id="testLaunch">▶ Тестовый запуск</button></header>
+<h1>Панель администратора</h1><p class="muted">В тестовом запуске можно пройти любой урок. Ответы и заходы останутся внутри теста.</p>
+<section class="card" id="entry"><h3>Вход · Supabase</h3><p class="muted">База Yasno подключена. Введи личный ключ администратора. Он не сохраняется в браузере после перезагрузки.</p>
+<form><input type="password" aria-label="Ключ администратора" placeholder="Ключ администратора" autocomplete="off" required><button>Открыть панель →</button></form><details><summary>Как получить первый ключ?</summary><p>Открой <a href="https://supabase.com/dashboard/project/nqrqptjubtajwvufntkw/sql/new" target="_blank" rel="noopener noreferrer">SQL Editor проекта</a> под своим аккаунтом, выполни команду и сохрани результат в менеджере паролей.</p><code style="overflow-wrap:anywhere">select yasno_private.issue_key() as admin_key;</code><button type="button" id="sqlCopy">Скопировать команду</button><p class="muted">Ключ выдаётся один раз. Никому его не пересылай.</p></details></section>
+<div class="card" id="importBox"><h3>Просмотр без сервера</h3><p>Открой копию из раздела «Прогресс» или посмотри, как устроена панель на примере.</p><div class="row"><button id="load">Открыть JSON</button><input type="file" accept=".json" hidden><button id="example">Демо-данные</button></div></div>
+<p role="status" id="msg"></p>
+<section id="dashboard" hidden><div class="row section"><h3 id="mode"></h3><button class="link" onclick="location.reload()">Выйти</button></div>
+<div class="card" id="remote" hidden><div class="row"><button id="invite">Создать приглашение</button><button id="refresh">Обновить</button><button id="reset">Отозвать доступ</button></div><div hidden id="box"><p>Код на 15 минут. Передай его лично.  На телефоне открой «Прогресс → Доступ к результатам → Подключить по приглашению».</p><input readonly id="inviteText" aria-label="Код приглашения"><button id="copy">Скопировать код</button></div></div>
+<div id="tools" class="row"><select id="period" aria-label="Период"><option value="0">За всё время</option><option value="7">За 7 дней</option><option value="30">За 30 дней</option></select><select id="filter" aria-label="Навык"><option value="-1">Все навыки</option></select></div>
+<div id="report"></div></section></main>
+<dialog id="trialWindow" aria-label="Тестовый запуск">
+<div class="trialTop"><strong>Тестовый режим</strong><button id="restart">Заново</button><button id="exitTest">В админку</button></div>
+<div id="testFrame"></div></dialog>
+<template id="trialSource"></template>
+<script src="pwa.js"></script><script src="tasks.js"></script><script src="bank.js"></script><script src="engine.js"></script><script src="config.js"></script><script src="admin.js"></script></html>
