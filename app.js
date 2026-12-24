@@ -360,12 +360,13 @@ function lesson() {
     i = skill(id),
     q = task(id),
     seq = i === 1;
+  const [story, question] = q[0].split("\n");
   show(
-    `<div class="lesson"><header><button aria-label="Сохранить и выйти" onclick="page()">${icon(4)}</button>${bar((r.pos + Number(r.done)) / r.ids.length)}<small>${r.pos + 1} / ${r.ids.length}</small></header><div class="label">${pic(i)}${names[i]}</div><small>${historyOf(id).length ? "Повторение" : "Новое задание"}</small><h2>${q[0]}</h2>${seq ? '<p class="muted">Касайся фраз по порядку. Повторное нажатие снимает номер.</p>' : ""}
-${r.done ? '<p class="note"></p>' : '<details><summary>Сначала отвечу своими словами</summary><textarea rows="4" placeholder="Запиши свою мысль или ответь вслух…" maxlength="1200" aria-label="Свой ответ"></textarea><small>Сравни с разбором самостоятельно. Оценивается только выбор варианта.</small></details>'}
+    `<div class="lesson"><header><button aria-label="Сохранить и выйти" onclick="page()">${icon(4)}</button>${bar((r.pos + Number(r.done)) / r.ids.length)}<small>${r.pos + 1} / ${r.ids.length}</small></header><div class="label">${pic(i)}${names[i]}</div><small>${historyOf(id).length ? "Повторение" : "Новое задание"}</small><p class="story">${story}</p><h2>${question || ""}</h2>${seq ? '<p class="muted">Нажимай на предложения в нужном порядке. Чтобы отменить выбор, нажми на предложение ещё раз.</p>' : ""}
+${r.done ? '<p class="note"></p>' : '<details><summary>Хочу сначала ответить своими словами</summary><textarea rows="4" placeholder="Запиши свою мысль или ответь вслух…" maxlength="1200" aria-label="Свой ответ"></textarea><small>Затем открой варианты и сравни их со своим ответом. Приложение проверит только то, что ты выберешь.</small></details>'}
 ${r.order.map((j) => `<button class="opt ${r.done ? (seq ? (r.pick.indexOf(j) === j ? "ok" : "bad") : j === 0 ? "ok" : r.pick.includes(j) ? "bad" : "") : ""}" onclick="pick(${j})" ${r.done ? "disabled" : ""}><span></span>${q[j + 1]}</button>`).join("")}
 ${r.done ? `<div role="status" class="feedback ${r.ok ? "ok" : "bad"}"><h3>${r.ok ? "Верно!" : "Давай разберём"}</h3>${r.ok ? "" : "<p><b>" + q.slice(1, seq ? -1 : 2).join(" ") + "</b></p>"}<p>${q.at(-1)}</p></div>` : ""}
-<div class="foot"><button class="primary" onclick="${r.done ? "next()" : "check()"}">${r.done ? (r.pos === r.ids.length - 1 ? "К результатам" : "Дальше") : "Проверить"}</button></div></div>`,
+<div class="${r.done ? "continueRow" : "foot"}"><button class="primary" onclick="${r.done ? "next()" : "check()"}">${r.done ? (r.pos === r.ids.length - 1 ? "К результатам" : "Дальше") : "Проверить"}</button></div></div>`,
     false,
   );
   let field = main.querySelector("textarea");
@@ -379,7 +380,7 @@ ${r.done ? `<div role="status" class="feedback ${r.ok ? "ok" : "bad"}"><h3>${r.o
     main.querySelector(".note").textContent = "Твой ответ — " + r.note;
   paint();
   if (r.done)
-    document.querySelector(".feedback").scrollIntoView({ block: "nearest" });
+    document.querySelector(".feedback").scrollIntoView({ block: "center" });
 }
 function check() {
   let r = state.run,
