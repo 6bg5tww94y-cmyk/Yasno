@@ -21,7 +21,9 @@ function render() {
     i = +$("#filter").value,
     start = days ? Date.now() - days * 86400000 : 0;
   let a = s.answers.filter((x) => x.t >= start && (i < 0 || skill(x.id) === i));
-  let wrong = [...analyze(a).cards].filter(([id, c]) => !c.last.ok);
+  let wrong = [...analyze(a.filter(newEdition)).cards].filter(
+    ([id, c]) => !c.last.ok,
+  );
   let dates = Array.from({ length: 7 }, (_, k) => {
       let d = new Date();
       d.setDate(d.getDate() + k - 6);
@@ -42,7 +44,7 @@ function render() {
   ];
   $("#report").innerHTML =
     `<div class="stats">${metrics.map(([val, name]) => '<div class="card"><strong>' + val + "</strong><small>" + name + "</small></div>").join("")}</div>
- <div class="columns"><div class="card"><h3>Попытки за неделю</h3><div class="chart">${nums.map((n, j) => "<div>" + n + '<i style="height:' + (100 * n) / Math.max(1, ...nums) + 'px"></i>' + dates[j].toLocaleDateString("ru", { weekday: "short" }) + "</div>").join("")}</div></div>${insight(a)}</div>
+ <div class="columns"><div class="card"><h3>Попытки за неделю</h3><div class="chart">${nums.map((n, j) => "<div>" + n + '<i style="height:' + (100 * n) / Math.max(1, ...nums) + 'px"></i>' + dates[j].toLocaleDateString("ru", { weekday: "short" }) + "</div>").join("")}</div></div>${insight(a.filter(newEdition))}</div>
  <h2 class="section">Результаты по навыкам</h2><div class="grid">${names
    .map((name, j) => {
      let b = a.filter((x) => skill(x.id) === j),
@@ -69,7 +71,7 @@ function render() {
      .reverse()
      .map(
        (x) =>
-         `<details class="card"><summary>${x.ok ? "Верно" : "Ошибка"} · ${names[skill(x.id)]} · ${when(x.t)}</summary><p>${task(x.id)[0]}</p><small>${x.first ? "Впервые" : "Повтор"} · ${topic(x.id)}</small></details>`,
+         `<details class="card"><summary>${x.ok ? "Верно" : "Ошибка"} · ${names[skill(x.id)]} · ${when(x.t)}</summary><p>${newEdition(x) ? task(x.id)[0] : "Задание из прошлой версии."}</p><small>${x.first ? "Впервые" : "Повтор"} · ${newEdition(x) ? topic(x.id) : "Архив"}</small></details>`,
      )
      .join("") || "<p>Нет попыток за этот период.</p>"
  }`;

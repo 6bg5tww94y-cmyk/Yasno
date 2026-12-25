@@ -799,3 +799,22 @@ body:has(#trialWindow[open]) {
 .lesson details[open] > summary:before {
   transform: rotate(45deg);
 }
+.lesson .foot {
+  position: static;
+  width: 100%;
+  transform: none;
+  padding: 8px 0 calc(12px + env(safe-area-inset-bottom));
+  box-shadow: none;
+  background: transparent;
+  border: none;
+}
+.lesson:has(.foot) { margin-bottom: -60px; }
+.lesson .muted { font-size: 14px; line-height: 1.4; }
+.lesson .speech {
+ display:block;
+ padding:10px 14px;
+ margin:10px 0;
+ background:#eee9ff;
+ border-radius:16px 16px 16px 4px;
+ color:#352963;
+}

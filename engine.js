@@ -7,11 +7,20 @@ const skill = (id) =>
 const idx = (id) => (id < 100 ? id % 10 : id % 1000);
 const task = (id) => data[skill(id)][idx(id)],
   topic = (id) => topics[skill(id)][idx(id)];
-const scene = (id) =>
-  idx(id) < 8
-    ? "base" + id
-    : (skill(id) === 4 ? "e" : "p") +
-      Math.floor((idx(id) - 8) / [4, 3, 4, 6, 3, 4][skill(id)]);
+const scene = (id) => situations[skill(id)][idx(id)];
+const depth = (id) => difficulty[skill(id)][idx(id)];
+// Older versions reused these identifiers for different stories.
+const newEdition = (a) => a.t >= Date.parse("2026-12-24T23:59:00Z");
+function targetLevel(i, answers) {
+  const recent = answers.filter((a) => skill(a.id) === i).slice(-8);
+  const wins = recent.filter((a) => a.ok).length;
+  if (recent.length < 4 || wins < recent.length * 0.65) return 1;
+  return recent.length === 8 &&
+    wins >= 7 &&
+    recent.filter((a) => a.ok && depth(a.id) >= 2).length >= 4
+    ? 3
+    : 2;
+}
 const intervals = [
   600000,
   86400000,
@@ -78,9 +87,17 @@ function plan(mode, answers, now = Date.now()) {
       : mode === -4
         ? [...focus, focus[0], focus[1], focus[0], focus[1]]
         : focus;
-  let pending = due.slice();
+  let pending = due.slice(),
+    reviews = 0;
   for (let i of slots) {
-    let id = pending.find((x) => skill(x) === i && !selected.includes(x));
+    let level = targetLevel(i, answers);
+    let id =
+      reviews < Math.floor(slots.length / 2)
+        ? pending.find(
+            (x) => skill(x) === i && depth(x) <= level && !used.has(scene(x)),
+          )
+        : undefined;
+    if (id !== undefined) reviews++;
     if (id === undefined) {
       let pool = all.filter(
         (x) => skill(x) === i && !selected.includes(x) && !cards.has(x),
@@ -95,11 +112,12 @@ function plan(mode, answers, now = Date.now()) {
         let t = topic(x),
           v = rates.find((r) => r.i === i && r.name === t);
         let weight =
-          Math.random() * 2 +
+          Math.random() * 2 -
+          14 * Math.abs(depth(x) - level) +
           (v ? (1 - v.rate) * 2 : 1.2) -
-          (recent.includes(scene(x)) ? 4 : 0) -
-          (used.has(scene(x)) ? 10 : 0) -
-          (last.includes(t) ? 3 : 0) -
+          (recent.includes(scene(x)) ? 6 : 0) -
+          (used.has(scene(x)) ? 50 : 0) -
+          (last.includes(t) ? 4 : 0) -
           (cards.has(x) ? pool.indexOf(x) * 0.8 : 0);
         if (weight > best) {
           id = x;
@@ -142,8 +160,9 @@ function clean(s) {
     visits: s.visits,
     sessions: s.sessions,
     answers: s.answers.map(({ id, t, ok }) => {
-      let first = !seen.has(id);
-      seen.add(id);
+      const code = id + "/" + newEdition({ t });
+      let first = !seen.has(code);
+      seen.add(code);
       return { id, t, ok, first };
     }),
   };

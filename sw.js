@@ -1,7 +1,7 @@
 // Меняйте версию при выпуске нового набора файлов.
 const base = self.registration.scope,
   prefix = "yasno:" + base + ":",
-  cacheName = prefix + "3.1.0";
+  cacheName = prefix + "4.0.0";
 const assets = [
   "index.html",
   "admin.html",
