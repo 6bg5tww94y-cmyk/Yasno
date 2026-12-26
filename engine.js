@@ -36,8 +36,11 @@ function analyze(answers, now = Date.now()) {
   for (let a of answers) {
     if (!valid.has(a.id)) continue;
     let c = cards.get(a.id) || { level: 0, due: 0, won: false };
-    let advance = !a.ok || a.t >= c.due || !c.level;
-    if (!a.ok) c.level = 0;
+    let missed = !a.ok || a.self === 3 || a.mark?.score <= 5,
+      unsure = a.self === 2 || a.mark?.score <= 7;
+    let advance = missed || unsure || a.t >= c.due || !c.level;
+    if (missed) c.level = 0;
+    else if (unsure) c.level = 1;
     else if (a.t >= c.due || !c.level) c.level = Math.min(6, c.level + 1);
     c.won ||= a.ok;
     c.last = a;
@@ -45,7 +48,7 @@ function analyze(answers, now = Date.now()) {
     cards.set(a.id, c);
     let key = skill(a.id) + "/" + topic(a.id);
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(a.ok);
+    groups.get(key).push(!missed && !unsure);
   }
   let rates = [...groups].map(([key, v]) => {
     let b = v.slice(-10);
@@ -112,6 +115,9 @@ function plan(mode, answers, now = Date.now()) {
         let t = topic(x),
           v = rates.find((r) => r.i === i && r.name === t);
         let weight =
+          (idx(x) === data[i].length - 1 && !cards.has(x) && level === 1
+            ? 6
+            : 0) +
           Math.random() * 2 -
           14 * Math.abs(depth(x) - level) +
           (v ? (1 - v.rate) * 2 : 1.2) -
@@ -159,11 +165,67 @@ function clean(s) {
   return {
     visits: s.visits,
     sessions: s.sessions,
-    answers: s.answers.map(({ id, t, ok }) => {
-      const code = id + "/" + newEdition({ t });
-      let first = !seen.has(code);
-      seen.add(code);
-      return { id, t, ok, first };
-    }),
+    answers: s.answers.map(
+      ({ id, t, ok, written, choice, self, mark, privateNote }) => {
+        const code = id + "/" + newEdition({ t });
+        let first = !seen.has(code);
+        seen.add(code);
+        let a = { id, t, ok, first };
+        if (
+          typeof written === "string" &&
+          written.trim() &&
+          typeof choice === "string" &&
+          /^[0-5]{1,6}$/.test(choice) &&
+          choice.length === (skill(id) === 1 ? task(id).length - 2 : 1) &&
+          new Set(choice).size === choice.length &&
+          [...choice].every((x) => +x < task(id).length - 2)
+        ) {
+          a.privateNote = !!privateNote;
+          a.written = written.slice(0, 1200);
+          a.choice = choice;
+          a.self = [1, 2, 3].includes(self) ? self : 0;
+          applyMarks([a], { [answerKey(a)]: mark });
+        }
+        return a;
+      },
+    ),
   };
+}
+const answerKey = (a) => a.id + ":" + a.t;
+const esc = (s) =>
+  String(s ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const levels = [
+  "",
+  "Я передала всё главное",
+  "Я упустила одну деталь",
+  "Я поняла смысл иначе",
+];
+function comparison(a, admin = false) {
+  let q = task(a.id),
+    right = q.slice(1, skill(a.id) === 1 ? -1 : 2).join(" "),
+    selected = [...a.choice].map((i) => q[+i + 1]).join(" ");
+  return `<div class="card"><small>${admin ? "Её ответ" : "Твой ответ"}</small><p class="written">${esc(a.written)}</p><hr><b class="${a.ok ? "green" : "rust"}">${admin ? "Она" : "Ты"} выбрала ${a.ok ? "верно" : "другой вариант"}</b><p>${esc(selected)}</p>${a.ok ? "" : "<hr><b>Правильный ответ</b><p>" + esc(right) + "</p>"}</div>${a.self ? '<div class="card lilac"><b>Самооценка</b><p>' + levels[a.self] + "</p></div>" : ""}`;
+}
+function gradeView(m) {
+  return `<div class="card gold banner">${hero(3, m.score >= 8 ? 0 : 3)}<div><b>Оценка Саши</b><h2>${m.score} из 10</h2><p class="written">${esc(m.comment)}</p></div></div>`;
+}
+function applyMarks(answers, marks) {
+  for (const a of answers) {
+    let m = marks?.[answerKey(a)];
+    if (
+      a.written &&
+      Number.isInteger(m?.score) &&
+      m.score >= 1 &&
+      m.score <= 10
+    )
+      a.mark = {
+        score: m.score,
+        comment: String(m.comment || "").slice(0, 500),
+        at: Number(m.at) || 0,
+      };
+  }
 }

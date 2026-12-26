@@ -23,7 +23,7 @@ async function setupOffline() {
       r.installing?.addEventListener("statechange", check),
     );
     await navigator.serviceWorker.ready;
-    offlineStatus = "Готово к работе без интернета · 792 задания";
+    offlineStatus = "Готово к работе без интернета · 798 заданий";
     showOffline();
     check();
     document.addEventListener("visibilitychange", () => {

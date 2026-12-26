@@ -1,7 +1,7 @@
 // Меняйте версию при выпуске нового набора файлов.
 const base = self.registration.scope,
   prefix = "yasno:" + base + ":",
-  cacheName = prefix + "4.0.0";
+  cacheName = prefix + "5.0.0";
 const assets = [
   "index.html",
   "admin.html",
@@ -16,7 +16,10 @@ const assets = [
   "manifest.webmanifest",
   "style.css",
   "icon.png",
-  "fox.webp",
+  "actors.js",
+  "face1.webp",
+  "face2.webp",
+  "face3.webp",
   "fox192.png",
   "fox512.png",
   "n.ttf",

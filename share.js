@@ -49,7 +49,7 @@ async function send() {
     let out = await api(
       stop ? "leave" : "push",
       writer,
-      stop ? {} : clean(state),
+      stop ? {} : uploadState(),
     );
     if (stop) {
       pair = {};
@@ -58,6 +58,7 @@ async function send() {
       if (document.getElementById("shareStatus")) page(2);
     } else {
       pair.updated = out.updated;
+      receive(out);
       message = "";
       remember();
     }
@@ -81,7 +82,7 @@ async function send() {
   }
 }
 function sharePanel() {
-  return `<section class="card"><h3>Доступ к результатам</h3>${pair.writer ? `<p>${pair.stop ? "Передача приостановлена" : "Результаты доступны администратору"}</p><small id="shareStatus"></small><div><button onclick="disconnect()">Отключить и удалить серверную копию</button></div>` : `<p class="muted">Сейчас результаты только на этом устройстве. Можно поделиться с владельцем сервера. Он увидит всю историю заходов, время, номера заданий и правильность ответов. Текст заметок останется здесь.</p><details><summary>Подключить по приглашению</summary><p>Сервер: <span id="destination"></span></p><input id="code" placeholder="Одноразовый код из админки" autocapitalize="off"><button onclick="connectPair()">Разрешить передачу истории и новых результатов</button></details><p id="shareStatus"></p>`}</section>`;
+  return `<section class="card"><h3>Доступ к результатам</h3>${pair.writer ? `<p>${pair.stop ? "Передача приостановлена" : "Результаты доступны администратору"}</p>${pair.texts ? "<p>Саша видит новые письменные ответы, выбранные варианты и самооценки.</p>" : "<button onclick=allowTexts()>Разрешить Саше оценивать новые письменные ответы</button>"}<small id="shareStatus"></small><div><button onclick="disconnect()">Отключить и удалить серверную копию</button></div>` : `<p class="muted">Сейчас результаты только на этом устройстве. Можно поделиться с владельцем сервера. Он увидит всю историю заходов, время, номера заданий и правильность ответов. Для передачи письменных ответов нужно отдельное разрешение.</p><details><summary>Подключить по приглашению</summary><p>Сервер: <span id="destination"></span></p><input id="code" placeholder="Одноразовый код из админки" autocapitalize="off"><button onclick="connectPair()">Разрешить передачу истории и новых результатов</button></details><p id="shareStatus"></p>`}</section>`;
 }
 async function connectPair() {
   let code = document.getElementById("code").value.trim();
@@ -108,6 +109,7 @@ async function connectPair() {
     remember();
     message = "";
     page(2);
+    allowTexts();
     send();
   } catch {
     busy = false;
@@ -134,6 +136,49 @@ function initShare() {
   });
   setInterval(() => {
     if (pair.writer && (message || pair.stop)) send();
+    else if (!document.hidden && document.getElementById("marks")) pullMarks();
   }, 30000);
   scheduleShare();
+}
+function allowTexts() {
+  if (!pair.writer || pair.stop || pair.texts) return;
+  if (
+    !confirm(
+      "Саша сможет читать новые письменные ответы, видеть выбранные варианты и самооценки, ставить оценки и писать комментарии. Передавать новые ответы?",
+    )
+  )
+    return;
+  pair.texts = Date.now();
+  remember();
+  if (document.querySelector(".lesson")) lesson();
+  else page(2);
+}
+function uploadState() {
+  const copy = clean(state);
+  copy.answers = copy.answers.map(
+    ({ id, t, ok, choice, written, self, privateNote }) =>
+      pair.texts && t >= pair.texts && !privateNote && written
+        ? { id, t, ok, choice, written, self }
+        : { id, t, ok },
+  );
+  return copy;
+}
+function receive(out) {
+  if (!out.marks || !pair.writer || pair.stop) return;
+  applyMarks(state.answers, out.marks);
+  save();
+  const box = document.getElementById("marks");
+  if (box) {
+    box.innerHTML = marksList();
+    animateActors();
+  }
+}
+async function pullMarks() {
+  if (!pair.writer || pair.stop || !pair.texts || busy || !navigator.onLine)
+    return;
+  let token = pair.writer;
+  try {
+    let out = await api("marks", token);
+    if (token === pair.writer) receive(out);
+  } catch {}
 }

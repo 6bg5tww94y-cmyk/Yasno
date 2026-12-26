@@ -19,7 +19,14 @@ function render() {
   let s = snapshot,
     days = +$("#period").value,
     i = +$("#filter").value,
-    start = days ? Date.now() - days * 86400000 : 0;
+    start = days
+      ? new Date(new Date().setDate(new Date().getDate() - days + 1)).setHours(
+          0,
+          0,
+          0,
+          0,
+        )
+      : 0;
   let a = s.answers.filter((x) => x.t >= start && (i < 0 || skill(x.id) === i));
   let wrong = [...analyze(a.filter(newEdition)).cards].filter(
     ([id, c]) => !c.last.ok,
@@ -43,7 +50,7 @@ function render() {
     [s.sessions.filter((t) => t >= start).length, "Тренировки · все навыки"],
   ];
   $("#report").innerHTML =
-    `<div class="stats">${metrics.map(([val, name]) => '<div class="card"><strong>' + val + "</strong><small>" + name + "</small></div>").join("")}</div>
+    `${queue(a)}<div class="stats">${metrics.map(([val, name]) => '<div class="card"><strong>' + val + "</strong><small>" + name + "</small></div>").join("")}</div>
  <div class="columns"><div class="card"><h3>Попытки за неделю</h3><div class="chart">${nums.map((n, j) => "<div>" + n + '<i style="height:' + (100 * n) / Math.max(1, ...nums) + 'px"></i>' + dates[j].toLocaleDateString("ru", { weekday: "short" }) + "</div>").join("")}</div></div>${insight(a.filter(newEdition))}</div>
  <h2 class="section">Результаты по навыкам</h2><div class="grid">${names
    .map((name, j) => {
@@ -75,6 +82,7 @@ function render() {
      )
      .join("") || "<p>Нет попыток за этот период.</p>"
  }`;
+  animateActors();
 }
 function selectSkill(i) {
   $("#filter").value = i;
@@ -103,6 +111,14 @@ $("#example").onclick = () => {
       ok: (i + j) % 5 !== 0 && !(j === 2 && i % 2),
     })),
   );
+  answers.push({
+    id: 1136,
+    t: Date.now(),
+    ok: true,
+    written: "Она задержится из-за поломки автобуса и просит её не ждать.",
+    choice: "0",
+    self: 1,
+  });
   openPanel(
     { visits: times, sessions: times, answers },
     "Демо · вымышленные результаты",
@@ -144,7 +160,9 @@ async function refresh(force = true) {
       $("#msg").textContent = "";
       return;
     }
+    if (grading) return;
     updated = r.updated;
+    if (r.report) applyMarks(r.report.answers, r.marks);
     openPanel(
       r.report || { visits: [], sessions: [], answers: [] },
       r.connected
@@ -213,7 +231,7 @@ $("#reset").onclick = async () => {
     }
 };
 setInterval(() => {
-  if (live && !document.hidden && !trialWindow.open) refresh(false);
+  if (!grading && live && !document.hidden && !trialWindow.open) refresh(false);
 }, 15000);
 
 const trialWindow = document.querySelector("#trialWindow");
@@ -225,7 +243,7 @@ function freshTrial() {
     '<!doctype html><html lang="ru" data-trial><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; form-action \'none\'">' +
     (document.querySelector("#trialSource").content.textContent.trim() ||
       '<link rel="stylesheet" href="style.css"><main></main>' +
-        ["tasks", "bank", "engine", "app"]
+        ["tasks", "bank", "actors", "engine", "app"]
           .map((n) => '<script src="' + n + '.js"><' + "/script>")
           .join("")) +
     "</html>";
@@ -240,3 +258,77 @@ $("#restart").onclick = () => {
 };
 $("#exitTest").onclick = () => trialWindow.close();
 trialWindow.onclose = () => $("#testFrame").replaceChildren();
+let grading = null,
+  draft = 0,
+  note = "",
+  posting = false;
+function queue(a) {
+  const list = a
+    .filter((x) => x.written)
+    .reverse()
+    .sort((x, y) => Number(!!x.mark) - Number(!!y.mark));
+  const todo = list.filter((x) => !x.mark).length;
+  return `<section class="hero compact">${hero(1, 4)}<h2>${todo ? "На проверке · " + todo : "Проверка ответов"}</h2>${todo ? '<button class="go" onclick="openGrade(' + snapshot.answers.indexOf(list[0]) + ')">Проверить ответ</button>' : "<p>" + (list.length ? "Все ответы проверены" : "Письменных ответов пока нет") + "</p>"}</section>
+ <details class="card"><summary>Письменные ответы · ${list.length}</summary>${list.map((a) => '<button class="wide" onclick="openGrade(' + snapshot.answers.indexOf(a) + ')">' + names[skill(a.id)] + " · " + when(a.t) + " · " + (a.mark ? a.mark.score + "/10" : "Оценить") + "</button>").join("") || "<p>На телефоне откройте «Прогресс», затем «Доступ к результатам» и разрешите передачу новых письменных ответов.</p>"}</details>`;
+}
+function openGrade(j) {
+  grading = snapshot.answers[j];
+  draft = grading.mark?.score || 0;
+  note = grading.mark?.comment || "";
+  gradeScreen(false);
+}
+function gradeScreen(preview) {
+  if (posting) return;
+  let a = grading;
+  $("#reviewer").hidden = false;
+  $("#dashboard").hidden = true;
+  $("#reviewer").innerHTML =
+    `<button class="link" onclick="closeGrade()">‹ В панель</button><h2>${preview ? "Так она увидит оценку" : names[skill(a.id)]}</h2><div class="card lilac written">${esc(task(a.id)[0])}</div>${comparison(a, !preview)}
+ ${preview ? gradeView({ score: draft, comment: note }) + '<button class="link" onclick="gradeScreen(false)">Изменить</button>' : '<h3>Как она передала смысл?</h3><div id="scale">' + Array.from({ length: 10 }, (_, i) => '<button onclick="scoreIt(' + (i + 1) + ')">' + (i + 1) + "</button>").join("") + '</div><label>Комментарий<textarea rows="3" maxlength="500" oninput="note=this.value">' + esc(note) + "</textarea></label>"}
+ <button id="submitGrade" class="primary" onclick="${preview ? "postGrade()" : "gradeScreen(true)"}">${preview ? (live ? "Отправить оценку" : "Сохранить в примере") : "Посмотреть её экран"}</button><p id="gradeStatus" role="status">${live ? "" : "Оценка останется только в этом окне."}</p>`;
+  if (!preview) scoreIt(draft);
+  animateActors();
+  window.scrollTo(0, 0);
+}
+function scoreIt(n) {
+  draft = n;
+  document
+    .querySelectorAll("#scale button")
+    .forEach((el, j) => el.setAttribute("aria-pressed", j + 1 === n));
+  $("#submitGrade").disabled = !n;
+}
+function closeGrade() {
+  if (posting) return;
+  grading = null;
+  $("#reviewer").hidden = true;
+  $("#reviewer").innerHTML = "";
+  $("#dashboard").hidden = false;
+  render();
+}
+async function postGrade() {
+  if (posting || !draft || !grading) return;
+  posting = true;
+  $("#submitGrade").disabled = true;
+  const mark = { score: draft, comment: note.trim(), at: Date.now() };
+  try {
+    if (live) {
+      let res = await api("grade", secret, {
+        ...mark,
+        key: answerKey(grading),
+        written: grading.written,
+      });
+      mark.at = res.at;
+    }
+    grading.mark = mark;
+    posting = false;
+    closeGrade();
+    $("#msg").textContent = live
+      ? "Оценка отправлена."
+      : "Оценка сохранена в примере.";
+  } catch {
+    posting = false;
+    $("#submitGrade").disabled = false;
+    $("#gradeStatus").textContent =
+      "Не удалось отправить. Проверь соединение и повтори попытку.";
+  }
+}

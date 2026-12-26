@@ -23,6 +23,7 @@ function save() {
       state.answers.length,
       state.sessions.length,
       state.answers.at(-1)?.t,
+      state.answers.at(-1)?.self,
     ].join("-");
     if (signature !== lastSignature) {
       lastSignature = signature;
@@ -69,16 +70,15 @@ function icon(i) {
   );
 }
 const colors = [
-    "#ff8b57",
+    "#fa587a",
     "#6499ff",
     "#37c7a6",
-    "#a37af6",
+    "#ffab2d",
     "#ff79ab",
-    "#e9ae27",
+    "#9661ef",
   ],
   light = ["#ffebdc", "#e3efff", "#dbfaf1", "#efe6ff", "#ffe4f2", "#fff3cc"];
-const pic = (i) => '<img alt="" src="' + i + '.png">',
-  fox = '<img alt="Лисёнок со звездой" src="fox.webp" class="fox">';
+const pic = (i) => '<img alt="" src="' + i + '.png">';
 const bar = (n, c = "var(--p)") =>
   '<div class="track"><div style="width:' +
   100 * n +
@@ -144,53 +144,102 @@ function show(html, nav = true) {
           .join("") +
         "</nav>"
       : "");
+  animateActors();
   window.scrollTo(0, 0);
 }
+let period = 7;
 function page(i = 0) {
   tab = i;
-  let total = all.filter(solved).length;
-  const top = `<header><div class="brand">${icon(5)}Ясно</div><button class="pill" aria-label="Дни подряд" onclick="page(2)">${pic(6)}${streak()}</button><button class="pill" aria-label="Звёзды за уникальные задания" onclick="page(2)">${pic(7)}${total}</button></header>`;
+  let total = all.filter(solved).length,
+    errs = errors().length,
+    due = analyze(state.answers.filter(newEdition)).due;
+  let todo = [...new Set([...errors(), ...due])].slice(0, 8);
   if (i === 0)
-    show(
-      top +
-        `<section class="hero"><div class="sky">${[
-          [51, 15, 20],
-          [94, 20, 19],
-          [46, 61, 14],
-          [87, 78, 23],
-          [70, 6, 12],
-          [55, 84, 12],
-        ]
-          .map(
-            ([x, y, z]) =>
-              '<i style="left:' +
-              x +
-              "%;top:" +
-              y +
-              "%;font-size:" +
-              z +
-              "px;animation-delay:-" +
-              x / 30 +
-              's">✦</i>',
-          )
-          .join(
-            "",
-          )}</div>${fox}<div class="label">НА СЕГОДНЯ</div><h1>${state.run ? "Продолжим?" : "Тренировка <br>дня"}</h1><p>${state.run ? state.run.name + " · " + (state.run.pos + 1) + " из " + state.run.ids.length : "6 заданий из жизни · 5 минут"}</p><button class="go" onclick="begin(-1)">${state.run ? "Продолжить" : "Начать"} ${icon(3)}</button></section>
-<div class="row section"><h2>Мои навыки</h2><small>${total} из ${all.length}</small></div><div class="grid">${names.map((n, j) => `<button class="tile" onclick="begin(${j})" style="--c:${colors[j]};--light:${light[j]}">${pic(j)}<small>${count(j)} / ${data[j].length}</small><b>${n}</b>${bar(count(j) / data[j].length, colors[j])}</button>`).join("")}</div><button class="primary" onclick="begin(-4)">Марафон · 10 заданий</button>${trial ? "" : '<p class="muted center" id="offlineStatus"></p>'}${insight(state.answers.filter(newEdition))}`,
-    );
+    show(`<header><div class="brand">${icon(5)}Ясно</div><button class="pill" onclick="page(2)">${pic(6)}${streak()}</button><button class="pill" onclick="page(2)">${pic(7)}${total}</button><button aria-label="Герои Ясно" onclick="gallery()" class="avatar">${hero(1, 0)}</button></header>
+ <section class="hero">${hero(0, 0)}<h1>${state.run ? "Продолжим?" : "Тренировка<br>дня"}</h1><p>${state.run ? state.run.name + " · " + (state.run.pos + 1) + " из " + state.run.ids.length : "6 заданий · 5 минут"}</p><button class="go" onclick="begin(-1)">${state.run ? "Продолжить" : "Начать"} ${icon(3)}</button></section>
+ <button class="card wide banner lilac" onclick="page(1)">${hero(2, todo.length ? 8 : 1)}<div><b>${errs ? "Повторить ошибки" : "Повторение"}</b><br><small>${todo.length ? "На сегодня · " + todo.length : "План занятий"}</small></div>${icon(3)}</button>
+ <div class="row section"><h2>Мои навыки</h2><small>${total} из ${all.length}</small></div><div class="grid">${names.map((n, j) => `<button class="tile" onclick="begin(${j})">${pic(j)}<b>${n}</b><small>${count(j)} из ${data[j].length}</small>${bar(count(j) / data[j].length, colors[j])}</button>`).join("")}</div>
+ <button class="card wide banner gold" onclick="begin(-4)">${hero(3, 4)}<div><b>Марафон</b>　10 заданий</div>${icon(3)}</button>`);
   else if (i === 1)
-    show(
-      top +
-        `<h1>Повторение</h1>${review()}<div class="card"><h2>Работа над ошибками</h2><p>${errors().length ? "Осталось разобрать заданий: " + errors().length : "Ошибок для повтора пока нет. Здесь появятся задания, которые вызвали трудности."}</p>${errors().length ? '<button onclick="begin(-2)">Разобрать ошибки →</button>' : ""}</div><h2 class="section">Подсказки по навыкам</h2>${names.map((n, j) => `<div class="card"><div class="label">${pic(j)}<h3>${n}</h3></div><p>${tips[j]}</p><button onclick="begin(${j})">Тренироваться →</button></div>`).join("")}`,
-    );
+    show(`<h1>Повторение</h1><section class="hero compact">${hero(0, 2)}<h2>На сегодня · ${todo.length}</h2><p>${todo.length ? "Можешь начать с любой темы." : "Пока всё готово!"}</p></section>
+ ${todo.map((id) => `<button class="card wide label" onclick="begin(-5,[${id}])">${pic(skill(id))}<div>${names[skill(id)]}<br><small>${topic(id)} · ${sceneTitle(id)}</small></div></button>`).join("")}
+ ${todo.length ? '<button class="primary" onclick="begin(-5,[' + todo + '])">Начать повторение</button>' : ""}
+ ${errs ? '<button class="link" onclick="begin(-2)">Разобрать ошибки · ' + errs + "</button>" : ""}
+ ${review()}<details class="card"><summary>Подсказки по темам</summary>${tips.map((t, j) => "<p><b>" + names[j] + "</b><br>" + t + "</p>").join("")}</details>`);
   else {
-    show(top + stats(total));
-    if (trial) return;
-    updateStatus();
-    let dest = document.getElementById("destination");
-    if (dest) dest.textContent = serverURL || "определится по коду";
+    show(stats(total));
+    if (!trial) {
+      updateStatus();
+      let el = document.getElementById("destination");
+      if (el) el.textContent = serverURL;
+      if (pair.writer && !pair.stop) pullMarks();
+    }
   }
   if (!trial) showOffline();
+}
+function sceneTitle(id) {
+  let s = task(id)[0].split("\n")[0];
+  return esc(s.length > 55 ? s.slice(0, 53).replace(/\s+\S*$/, "") + "…" : s);
+}
+function marksList() {
+  return state.answers
+    .map((a, j) => [a, j])
+    .reverse()
+    .filter(([a]) => a.written && a.mark)
+    .sort(([a], [b]) => b.mark.at - a.mark.at)
+    .map(
+      ([a, j]) =>
+        `<button class="card gold wide banner" onclick="detail(${j})"><div>Саша оценил твой ответ<br><small>${names[skill(a.id)]} · ${new Date(a.t).toLocaleDateString("ru")}</small></div><b>${a.mark.score}/10</b>${icon(3)}</button>`,
+    )
+    .join("");
+}
+function detail(j) {
+  let a = state.answers[j];
+  show(
+    `<button class="link" onclick="page(2)">‹ Мой прогресс</button><h2>${names[skill(a.id)]}</h2><div class="card lilac">${task(a.id)[0]}</div>${comparison(a)}${a.mark ? gradeView(a.mark) : ""}<button class="primary" onclick="page(2)">Вернуться к прогрессу</button>`,
+    false,
+  );
+}
+function stats(total) {
+  const start = period ? ago(period - 1).setHours(0, 0, 0, 0) : 0,
+    a = state.answers.filter((x) => x.t >= start);
+  return `<header><h1>Мой прогресс</h1><select aria-label="Период" onchange="period=+this.value;page(2)">${[7, 30, 0].map((x) => '<option value="' + x + '" ' + (period === x ? "selected" : "") + ">" + (x ? x + " дней" : "Всё время") + "</option>").join("")}</select></header>
+ <section class="hero compact">${hero(2, 8)}<h2>Дней подряд · ${streak()}</h2><p>Последние семь дней</p><div class="days">${Array.from(
+   { length: 7 },
+   (_, i) => {
+     let d = ago(6 - i);
+     return (
+       "<div>" +
+       (state.answers.some((x) => day(x.t) === day(d)) ? pic(7) : "<i></i>") +
+       d.toLocaleDateString("ru", { weekday: "short" }) +
+       "</div>"
+     );
+   },
+ ).join("")}</div></section>
+ <div class="metrics">${[state.visits.filter((t) => t >= start).length, a.length, a.filter((x) => x.ok).length + " из " + a.length].map((n, j) => '<div class="card"><b>' + n + "</b><small>" + ["Заходы", "Попытки", "Верно"][j] + "</small></div>").join("")}</div>
+ <div class="row"><h2>По темам</h2><small>Верные ответы</small></div><div class="card">${names
+   .map((n, i) => {
+     let b = a.filter((x) => skill(x.id) === i),
+       v = b.filter((x) => x.ok).length;
+     return `<button class="topic" onclick="begin(${i})">${pic(i)}${n}${bar(v / (b.length || 1), colors[i])}<small>${v} из ${b.length}</small></button>`;
+   })
+   .join("")}</div>
+ <div id="marks">${marksList()}</div><button class="primary" onclick="page(1)">Перейти к повторению</button>
+ <details class="card"><summary>Мои письменные ответы</summary>${state.answers
+   .map((x, j) =>
+     x.written && x.t >= start
+       ? '<button class="wide" onclick="detail(' +
+         j +
+         ')">' +
+         names[skill(x.id)] +
+         " · " +
+         new Date(x.t).toLocaleString("ru") +
+         "</button>"
+       : "",
+   )
+   .reverse()
+   .join("")}</details>
+ <details><summary>Подробная статистика за всё время</summary>${oldStats(total)}</details><p id="offlineStatus" class="muted"></p>${storagePanel()}`;
 }
 function accuracy(a) {
   let first = a.filter((x) => x.first);
@@ -198,7 +247,7 @@ function accuracy(a) {
     ? Math.round((first.filter((x) => x.ok).length / first.length) * 100) + "%"
     : "—";
 }
-function stats(total) {
+function oldStats(total) {
   let a = state.answers,
     week = Array.from({ length: 7 }, (_, i) => ago(6 - i)),
     values = week.map((d) => a.filter((x) => day(x.t) === day(d)).length);
@@ -247,7 +296,10 @@ function stats(total) {
     })
     .join("")}</details>
 <details class="card"><summary>Как считаются результаты</summary><p>Новый заход — после 30 минут без действий. Каждая проверка ответа считается попыткой. «С первого раза» — доля верных первых ответов на разные задания. Звезда даётся один раз за каждое решённое задание. Для серии дней достаточно одной попытки в день.</p></details>
-${trial ? '<div class="card"><h3>Тестовая статистика</h3><p>Все результаты исчезнут при выходе из теста.</p></div>' : `${sharePanel()}<div class="card"><h3>Мои данные</h3><p class="muted">Хранятся в этом браузере. Перед сменой устройства сохрани копию.</p><div class="row"><button onclick="backup()">Скачать копию</button><button onclick="document.querySelector('input[type=file]').click()">Загрузить копию</button></div><input hidden type="file" accept=".json" onchange="restore(this)"></div>`}`;
+`;
+}
+function storagePanel() {
+  return `${trial ? '<div class="card"><h3>Тестовая статистика</h3><p>Все результаты исчезнут при выходе из теста.</p></div>' : `${sharePanel()}<div class="card"><h3>Мои данные</h3><p class="muted">Хранятся в этом браузере. Перед сменой устройства сохрани копию.</p><div class="row"><button onclick="backup()">Скачать копию</button><button onclick="document.querySelector('input[type=file]').click()">Загрузить копию</button></div><input hidden type="file" accept=".json" onchange="restore(this)"></div>`}`;
 }
 function backup() {
   if (trial) return;
@@ -290,7 +342,7 @@ async function restore(input) {
       )
     ) {
       lastSignature = "";
-      state = { ...clean(s), run: null };
+      state = { ...clean(s), edition: 4, run: null };
       visit();
       page(2);
     }
@@ -299,9 +351,9 @@ async function restore(input) {
   }
   input.value = "";
 }
-function begin(mode) {
+function begin(mode, explicit) {
   if (state.run) {
-    if (mode === -1 || mode === state.run.mode) return lesson();
+    if (mode === -1 || (!explicit && mode === state.run.mode)) return lesson();
     if (
       !confirm(
         "Начать другую тренировку? Уже проверенные ответы сохранятся, текущая тренировка завершится досрочно.",
@@ -309,9 +361,10 @@ function begin(mode) {
     )
       return;
   }
-  let ids = plan(mode, state.answers.filter(newEdition));
+  let ids = explicit || plan(mode, state.answers.filter(newEdition));
   if (!ids.length) return page(1);
   state.run = {
+    v5: true,
     mode,
     ids,
     name:
@@ -332,13 +385,15 @@ function prepare() {
   } while (skill(r.ids[r.pos]) === 1 && r.order.every((x, j) => x === j));
   r.pick = [];
   r.note = "";
+  r.revealed = false;
+  r.legacy = false;
   r.done = false;
   save();
   lesson();
 }
 function pick(i) {
   let r = state.run;
-  if (r.done) return;
+  if (r.done || !r.revealed) return;
   if (skill(r.ids[r.pos]) === 1) {
     if (r.pick.includes(i)) r.pick.splice(r.pick.indexOf(i), 1);
     else r.pick.push(i);
@@ -360,37 +415,99 @@ function paint() {
     !r.done && r.pick.length !== (seq ? r.order.length : 1);
 }
 function lesson() {
-  let r = state.run,
+  const r = state.run,
     id = r.ids[r.pos],
     i = skill(id),
     q = task(id),
-    seq = i === 1;
-  const [story, question] = q[0].split("\n");
-  show(
-    `<div class="lesson"><header><button aria-label="Сохранить и выйти" onclick="page()">${icon(4)}</button>${bar((r.pos + Number(r.done)) / r.ids.length)}<small>${r.pos + 1} / ${r.ids.length}</small></header><div class="label">${pic(i)}${names[i]}</div><small>${historyOf(id).length ? "Повторение" : "Новое задание"}</small><p class="story">${story.replace(/«([^»]+)»[.]?$/, '<span class="speech">«$1»</span>')}</p><h2>${question || ""}</h2>${seq ? '<p class="muted">Нажимай на фразы по порядку. Второе нажатие отменяет выбор.</p>' : ""}
-${r.done ? '<p class="note"></p>' : '<details><summary>Отвечу своими словами</summary><textarea rows="4" placeholder="Запиши свою мысль или ответь вслух…" maxlength="1200" aria-label="Свой ответ"></textarea><small>Открой варианты и выбери ответ для проверки.</small></details>'}
-${r.order.map((j) => `<button class="opt ${r.done ? (seq ? (r.pick.indexOf(j) === j ? "ok" : "bad") : j === 0 ? "ok" : r.pick.includes(j) ? "bad" : "") : ""}" onclick="pick(${j})" ${r.done ? "disabled" : ""}><span></span>${q[j + 1]}</button>`).join("")}
-${r.done ? `<div role="status" class="feedback ${r.ok ? "ok" : "bad"}"><h3>${r.ok ? "Верно!" : "Давай разберём"}</h3>${r.ok ? "" : "<p><b>" + q.slice(1, seq ? -1 : 2).join(" ") + "</b></p>"}<p>${q.at(-1)}</p></div>` : ""}
-<div class="${r.done ? "continueRow" : "foot"}"><button class="primary" onclick="${r.done ? "next()" : "check()"}">${r.done ? (r.pos === r.ids.length - 1 ? "К результатам" : "Дальше") : "Проверить"}</button></div></div>`,
-    false,
-  );
-  let field = main.querySelector("textarea");
-  if (field) {
-    field.value = r.note || "";
-    field.oninput = () => {
-      r.note = field.value;
+    seq = i === 1,
+    [story, question] = q[0].split("\n"),
+    prev = historyOf(id).at(r.done ? -2 : -1);
+  let top = `<div class="lesson"><header><button aria-label="Сохранить и выйти" onclick="page()">${icon(4)}</button>${bar((r.pos + Number(r.done)) / r.ids.length)}<small>${r.pos + 1} из ${r.ids.length}</small></header><div class="label">${pic(i)}${names[i]} ${prev ? "<small>Повторение</small>" : ""}</div>`;
+  if (r.done) {
+    let a = state.answers.at(-1);
+    show(
+      top +
+        `<div class="card banner ${r.ok ? "mint" : "gold"}">${hero(3, r.ok ? [0, 2, 6, 7, 9][state.answers.length % 5] : [1, 3, 5, 8][state.answers.length % 4])}<div><h2>${r.ok ? "Верно!" : "Давай разберём"}</h2>${q.at(-1)}</div></div><details><summary>Посмотреть задание</summary><p>${story} ${question}</p></details>
+ ${prev?.written ? '<h3 class="section">Сравни свои ответы</h3><div class="card"><small>В прошлый раз</small><p class="written">' + esc(prev.written) + "</p></div>" : ""}
+ ${a?.written ? comparison({ ...a, self: 0 }) : ""}
+ <h3 class="section">Как тебе твой ответ?</h3>
+ ${levels
+   .slice(1)
+   .map(
+     (v, n) =>
+       '<button class="opt" onclick="assess(' +
+       (n + 1) +
+       ')"><span></span>' +
+       v +
+       "</button>",
+   )
+   .join("")}
+ <button class="primary" onclick="next()">${r.pos === r.ids.length - 1 ? "К результатам" : "Дальше"}</button></div>`,
+      false,
+    );
+    paintSelf();
+    return;
+  }
+  top += '<div class="card lilac">' + story + "</div><h2>" + question + "</h2>";
+  if (!r.revealed) {
+    show(
+      top +
+        `<p class="muted">Ответь своими словами.</p><textarea maxlength="1200" aria-label="Свой ответ" placeholder="Напиши свой ответ здесь…" rows="5"></textarea><small id="counter"></small>
+ <div class="hint">${hero(r.pos % 2 ? 2 : 0, (state.answers.length + r.pos * 2) % 10)}<b>${["Как бы ты рассказала об этом подруге?", "Расскажи, что произошло по порядку.", "Подумай, как связаны события.", "Перечитай сообщение ещё раз.", "Попробуй представить себя на месте этого человека.", "Подумай, что тебе уже известно."][i]}</b></div>
+ ${!trial && pair.writer && !pair.texts ? '<button class="link" onclick="allowTexts()">Разрешить Саше читать и оценивать ответы</button>' : ""}
+ <div class="foot"><button class="primary" onclick="reveal()">Показать варианты</button></div></div>`,
+      false,
+    );
+    let f = main.querySelector("textarea");
+    f.value = r.note || "";
+    f.oninput = () => {
+      r.note = f.value;
+      main.querySelector("#counter").textContent = f.value.length + " / 1200";
+      main.querySelector(".primary").disabled = !f.value.trim();
       save();
     };
-  } else if (r.note)
-    main.querySelector(".note").textContent = "Твой ответ — " + r.note;
+    f.oninput();
+    return;
+  }
+  show(
+    top +
+      `<p class="muted">${seq ? "Нажимай на предложения по порядку. Чтобы отменить выбор, нажми ещё раз." : "Выбери самый точный ответ."}</p>
+ ${r.order.map((j) => '<button class="opt" onclick="pick(' + j + ')"><span></span>' + q[j + 1] + "</button>").join("")}
+ <div class="foot"><button class="primary" onclick="check()">Проверить</button></div></div>`,
+    false,
+  );
   paint();
-  if (r.done)
-    document.querySelector(".feedback").scrollIntoView({ block: "center" });
+}
+function reveal() {
+  let r = state.run;
+  if (!r.note.trim()) return;
+  r.revealed = true;
+  save();
+  lesson();
+}
+function paintSelf() {
+  let n = state.answers.at(-1)?.self;
+  main.querySelectorAll(".opt").forEach((el, j) => {
+    el.classList.toggle("selected", n === j + 1);
+    el.setAttribute("aria-pressed", n === j + 1);
+    el.firstChild.textContent = n === j + 1 ? "✓" : "";
+  });
+  main.querySelector(".primary").disabled = !n;
+}
+function assess(n) {
+  state.answers.at(-1).self = n;
+  save();
+  paintSelf();
 }
 function check() {
   let r = state.run,
     id = r.ids[r.pos];
-  if (r.done || r.pick.length !== (skill(id) === 1 ? r.order.length : 1))
+  if (
+    !r.revealed ||
+    !r.note.trim() ||
+    r.done ||
+    r.pick.length !== (skill(id) === 1 ? r.order.length : 1)
+  )
     return;
   r.done = true;
   r.ok = r.pick.every((x, j) => x === j);
@@ -400,18 +517,23 @@ function check() {
     t: Date.now(),
     ok: r.ok,
     first: !historyOf(id).length,
+    written: r.note.trim(),
+    privateNote: r.legacy || trial || !pair.texts,
+    choice: r.pick.join(""),
+    self: 0,
   });
   save();
   lesson();
 }
 function next() {
   let r = state.run;
+  if (!r.done || !state.answers.at(-1)?.self) return;
   if (++r.pos < r.ids.length) return prepare();
   state.sessions.push(Date.now());
   state.run = null;
   save();
   show(
-    `<div class="lesson center"><img class="win" src="fox.webp" alt=""><h1>Готово!</h1><p>Верных ответов — ${r.correct} из ${r.ids.length}</p><div class="card"><h3>Попробуй сегодня</h3><p>${["Перескажи одну новость в одном предложении. Что важно знать собеседнику?", "Ответь на вопрос вслух. Начни с сути, объясни причину, назови следующий шаг.", "Выбери одно дело. Что ты сделаешь сначала? Как поймёшь, что всё получилось?", "Вспомни, где и когда вы договорились встретиться. Сверься с перепиской.", "Вспомни недавний разговор. Что человек сказал прямо? Что ты додумала сама?", "Вспомни одну просьбу. Сформулируй своими словами, чего ты пока не знаешь и как это можно уточнить."][skill(r.ids.find((id) => !historyOf(id).at(-1).ok) ?? r.ids[state.sessions.length % r.ids.length])]}</p></div>${errors().length ? '<button class="primary" onclick="begin(-2)">Повторить ошибки</button>' : ""}<button class="primary" onclick="begin(-4)">Ещё 10 заданий</button><button class="link" style="margin-right:20px" onclick="page()">На главную</button><button class="link" onclick="page(2)">Посмотреть прогресс</button></div>`,
+    `<div class="lesson center">${hero(1, (state.sessions.length + 5) % 10)}<h1>Готово!</h1><p>Верных ответов — ${r.correct} из ${r.ids.length}</p><div class="card"><h3>Попробуй сегодня</h3><p>${["Перескажи одну новость в одном предложении. Что важно знать собеседнику?", "Ответь на вопрос вслух. Начни с сути, объясни причину, назови следующий шаг.", "Выбери одно дело. Что ты сделаешь сначала? Как поймёшь, что всё получилось?", "Вспомни, где и когда вы договорились встретиться. Сверься с перепиской.", "Вспомни недавний разговор. Что человек сказал прямо? Что ты додумала сама?", "Вспомни одну просьбу. Сформулируй своими словами, чего ты пока не знаешь и как это можно уточнить."][skill(r.ids.find((id) => !historyOf(id).at(-1).ok) ?? r.ids[state.sessions.length % r.ids.length])]}</p></div>${errors().length ? '<button class="primary" onclick="begin(-2)">Повторить ошибки</button>' : ""}<button class="primary" onclick="begin(-4)">Ещё 10 заданий</button><button class="link" style="margin-right:20px" onclick="page()">На главную</button><button class="link" onclick="page(2)">Посмотреть прогресс</button></div>`,
     false,
   );
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -432,7 +554,35 @@ function next() {
 function review() {
   let a = analyze(state.answers.filter(newEdition)),
     next = [...a.cards.values()].sort((a, b) => a.due - b.due)[0];
-  return `<div class="card"><h3>По расписанию · ${a.due.length}</h3><p>${a.due.length ? "Пришло время освежить в памяти знакомые ситуации." : next ? "Ближайшее повторение — " + new Date(next.due).toLocaleString("ru", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "После первого ответа здесь появится план."}</p>${a.due.length ? '<button onclick="begin(-3)">Начать повторение →</button>' : ""}<details><summary>Как устроен план</summary><p>После ошибки — через 10 минут. После успеха — через 1, 3, 7, 14, 30 и 60 дней. После трёх успешных проверок с интервалами задание считается закреплённым. Марафон добавляет задания по двум навыкам с наименьшей недавней точностью.</p></details></div>`;
+  return `<div class="card"><h3>По расписанию · ${a.due.length}</h3><p>${a.due.length ? "Пришло время освежить в памяти знакомые ситуации." : next ? "Ближайшее повторение — " + new Date(next.due).toLocaleString("ru", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "После первого ответа здесь появится план."}</p>${a.due.length ? '<button onclick="begin(-3)">Начать повторение →</button>' : ""}<details><summary>Как устроен план</summary><p>После ошибки, оценки до 5 или ответа «Я поняла смысл иначе» задание вернётся через 10 минут. Если упущена деталь или оценка 6–7, вернёмся к заданию через день. После успеха — через 1, 3, 7, 14, 30 и 60 дней. После трёх успешных проверок с интервалами задание считается закреплённым. Марафон добавляет задания по двум навыкам с наименьшей недавней точностью.</p></details></div>`;
+}
+if (state.run && !state.run.v5) {
+  let r = state.run;
+  if (r.done) {
+    if (++r.pos >= r.ids.length) {
+      state.sessions.push(Date.now());
+      state.run = null;
+    } else {
+      r.done = false;
+      r.note = "";
+      r.pick = [];
+      r.order = shuffle(
+        task(r.ids[r.pos])
+          .slice(1, -1)
+          .map((_, i) => i),
+      );
+    }
+  }
+  r.v5 = true;
+  r.pick = [];
+  r.revealed = false;
+  r.legacy = !!r.note;
+  save();
 }
 page();
 if (!trial) initShare();
+function gallery(i = 1, k = 0) {
+  show(`<button class="link" onclick="page()">‹ На главную</button><h1>Герои Ясно</h1><div class="cast">${["Рыжик", "Она", "Уголёк", "Саша"].map((name, j) => '<button aria-pressed="' + (j === i) + '" onclick="gallery(' + j + ',0)">' + name + "</button>").join("")}</div>
+ <div class="card center stage">${hero(i, k)}<h2>${actors[i].titles[k]}</h2></div>
+ <div class="row"><button class="link" onclick="gallery(${i},${(k + 9) % 10})">‹ Назад</button><small>${k + 1} из 10</small><button class="link" onclick="gallery(${i},${(k + 1) % 10})">Дальше ›</button></div>`);
+}
